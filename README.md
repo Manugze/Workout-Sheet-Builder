@@ -12,5 +12,7 @@ A lightweight, open-source generator and template collection for structured stre
 2. Open `index.html` in any web browser.
 3. Fill in your session details and click **Print / Save as PDF**.
 
+Live Demo: [https://manugze.github.io/Workout-Sheet-Builder/](https://manugze.github.io/Workout-Sheet-Builder/).
+
 ## License
 MIT License
