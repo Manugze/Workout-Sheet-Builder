@@ -4,29 +4,35 @@
   <meta charset="UTF-8" />
   <title>Workout Sheet Builder</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 850px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #111; }
     h1 { margin-bottom: 0.25rem; }
     .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 1.5rem 0; }
-    input, textarea, select { width: 100%; padding: 0.4rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+    input, textarea { width: 100%; padding: 0.45rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; }
     table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-    th, td { border: 1px solid #ccc; padding: 0.5rem; text-align: left; }
+    th, td { border: 1px solid #ccc; padding: 0.5rem; text-align: left; vertical-align: top; }
     th { background: #f4f4f4; }
-    .actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; }
-    button { padding: 0.6rem 1rem; border: none; border-radius: 4px; background: #111; color: #fff; cursor: pointer; }
+    .actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    button { padding: 0.6rem 1rem; border: none; border-radius: 4px; background: #111; color: #fff; cursor: pointer; font-weight: 500; }
     button.secondary { background: #e5e5e5; color: #111; }
-    @media print { .actions { display: none; } input, textarea { border: none; } }
+    button.danger { background: #fee2e2; color: #991b1b; }
+    button.del-btn { background: transparent; color: #991b1b; padding: 0.3rem 0.5rem; font-size: 1rem; }
+    .col-del { width: 38px; text-align: center; }
+    @media print {
+      .actions, .col-del { display: none; }
+      input, textarea { border: none; padding: 0; }
+    }
   </style>
 </head>
 <body>
   <h1>Workout Sheet</h1>
   <div class="meta">
-    <div><label>Client / Athlete</label><input type="text" placeholder="Name" /></div>
-    <div><label>Goal</label><input type="text" placeholder="Hypertrophy / Strength" /></div>
-    <div><label>Date</label><input type="date" /></div>
+    <div><label>Client / Athlete</label><input id="client" type="text" placeholder="Name" oninput="saveData()" /></div>
+    <div><label>Goal</label><input id="goal" type="text" placeholder="Hypertrophy / Strength" oninput="saveData()" /></div>
+    <div><label>Date</label><input id="date" type="date" oninput="saveData()" /></div>
   </div>
 
   <label><strong>Warm-up</strong></label>
-  <textarea rows="2" placeholder="5 min cardio, joint mobility, activation..."></textarea>
+  <textarea id="warmup" rows="2" placeholder="5 min cardio, joint mobility, activation..." oninput="saveData()"></textarea>
 
   <table id="workout">
     <thead>
@@ -36,34 +42,109 @@
         <th>Sets × Reps</th>
         <th>Rest</th>
         <th>Notes / Setup</th>
+        <th class="col-del"></th>
       </tr>
     </thead>
-    <tbody>
-      <tr>
-        <td><input type="text" placeholder="e.g. Incline Dumbbell Press" /></td>
-        <td><input type="text" placeholder="Upper chest" /></td>
-        <td><input type="text" placeholder="4 × 8-10" /></td>
-        <td><input type="text" placeholder="90s" /></td>
-        <td><input type="text" placeholder="30° bench, controlled eccentric" /></td>
-      </tr>
-    </tbody>
+    <tbody></tbody>
   </table>
 
   <p><label><strong>Cool-down</strong></label></p>
-  <textarea rows="2" placeholder="Stretching, breathing..."></textarea>
+  <textarea id="cooldown" rows="2" placeholder="Stretching, breathing..." oninput="saveData()"></textarea>
 
   <div class="actions">
     <button class="secondary" onclick="addRow()">+ Add exercise</button>
     <button onclick="window.print()">Print / Save PDF</button>
+    <button class="danger" onclick="resetSheet()">Reset sheet</button>
   </div>
 
   <script>
-    function addRow() {
-      const tbody = document.querySelector('#workout tbody');
-      const row = tbody.rows[0].cloneNode(true);
-      row.querySelectorAll('input').forEach(i => i.value = '');
-      tbody.appendChild(row);
+    const STORAGE_KEY = 'workout_sheet_builder_v1';
+    const tbody = document.querySelector('#workout tbody');
+
+    function createRow(data = {}) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" placeholder="e.g. Incline Dumbbell Press" value="${data.ex || ''}" oninput="saveData()" /></td>
+        <td><input type="text" placeholder="Upper chest" value="${data.muscle || ''}" oninput="saveData()" /></td>
+        <td><input type="text" placeholder="4 × 8-10" value="${data.sets || ''}" oninput="saveData()" /></td>
+        <td><input type="text" placeholder="90s" value="${data.rest || ''}" oninput="saveData()" /></td>
+        <td><input type="text" placeholder="30° bench, controlled eccentric" value="${data.notes || ''}" oninput="saveData()" /></td>
+        <td class="col-del"><button class="del-btn" title="Remove row" onclick="removeRow(this)">✕</button></td>
+      `;
+      tbody.appendChild(tr);
     }
+
+    function addRow() {
+      createRow();
+      saveData();
+    }
+
+    function removeRow(btn) {
+      if (tbody.rows.length > 1) {
+        btn.closest('tr').remove();
+        saveData();
+      }
+    }
+
+    function saveData() {
+      const rows = Array.from(tbody.rows).map(tr => {
+        const inputs = tr.querySelectorAll('input');
+        return {
+          ex: inputs[0].value,
+          muscle: inputs[1].value,
+          sets: inputs[2].value,
+          rest: inputs[3].value,
+          notes: inputs[4].value
+        };
+      });
+      const payload = {
+        client: document.getElementById('client').value,
+        goal: document.getElementById('goal').value,
+        date: document.getElementById('date').value,
+        warmup: document.getElementById('warmup').value,
+        cooldown: document.getElementById('cooldown').value,
+        rows
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    }
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        createRow();
+        return;
+      }
+      const data = JSON.parse(raw);
+      document.getElementById('client').value = data.client || '';
+      document.getElementById('goal').value = data.goal || '';
+      document.getElementById('date').value = data.date || '';
+      document.getElementById('warmup').value = data.warmup || '';
+      document.getElementById('cooldown').value = data.cooldown || '';
+      tbody.innerHTML = '';
+      if (data.rows && data.rows.length) {
+        data.rows.forEach(r => createRow(r));
+      } else {
+        createRow();
+      }
+    }
+
+    function resetSheet() {
+      if (confirm('Clear all fields and reset this workout sheet?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        document.getElementById('client').value = '';
+        document.getElementById('goal').value = '';
+        document.getElementById('date').value = '';
+        document.getElementById('warmup').value = '';
+        document.getElementById('cooldown').value = '';
+        tbody.innerHTML = '';
+        createRow();
+      }
+    }
+
+    loadData();
   </script>
 </body>
 </html>
+
+
+
